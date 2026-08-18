@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>schemavault</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;background:#0b1220;color:#e5eefc}
+header{padding:20px 28px;background:#111b2e;border-bottom:1px solid #243044}
+header h1{margin:0;font-size:20px;font-weight:600}
+header p{margin:6px 0 0;color:#93a4c4;font-size:13px}
+main{padding:24px 28px;display:grid;gap:16px;max-width:880px}
+card{display:block;background:#152238;border:1px solid #243044;border-radius:12px;padding:16px}
+card h2{margin:0 0 10px;font-size:15px;color:#cbd5e1}
+.stat{display:flex;gap:24px;flex-wrap:wrap}
+.stat div{display:flex;flex-direction:column;gap:2px}
+.stat span{font-size:12px;color:#64748b}
+.stat b{font-size:22px;font-weight:600}
+code{background:#1e293b;padding:1px 6px;border-radius:4px;color:#7dd3fc;font-size:13px}
+ul{margin:8px 0 0;padding:0;list-style:none}
+ul li{padding:4px 0;color:#cbd5e1}
+ul li a{color:#7dd3fc;text-decoration:none}
+ul li a:hover{text-decoration:underline}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #243044}
+th{color:#64748b;font-weight:600}
+.empty{color:#64748b;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+<h1>schemavault 运维页</h1>
+<p>模式版本库 · 时钟 Asia/Shanghai · SQLite + WAL 持久化</p>
+</header>
+<main>
+<card>
+<h2>健康</h2>
+<div class="stat" id="health"><div><span>状态</span><b id="status">…</b></div><div><span>主题</span><b id="subjects">-</b></div><div><span>版本</span><b id="versions">-</b></div></div>
+</card>
+<card>
+<h2>接口</h2>
+<ul>
+<li><code>GET  /health</code></li>
+<li><code>POST /v1/subjects</code> &nbsp;登记版本 <code>{subject, schema}</code></li>
+<li><code>GET  /v1/subjects?subject=X</code> &nbsp;列出版本</li>
+<li><code>POST /v1/compat</code> &nbsp;兼容检查 <code>{subject, schema}</code></li>
+<li><code>GET  /v1/versions?subject=X&version=N</code> &nbsp;读取版本</li>
+<li><a href="/v1/subjects">查看全部主题</a></li>
+</ul>
+</card>
+<card>
+<h2>主题</h2>
+<p class="empty" id="empty">加载中…</p>
+<table id="subjects-table" hidden>
+<thead><tr><th>主题</th><th>最新版本</th><th>版本数</th><th>已废弃</th></tr></thead>
+<tbody id="subjects-body"></tbody>
+</table>
+</card>
+</main>
+<script>
+fetch("/health").then(r=>r.json()).then(d=>{
+  document.getElementById("status").textContent=d.status||"ok";
+  document.getElementById("subjects").textContent=d.subjects??"-";
+  document.getElementById("versions").textContent=d.versions??"-";
+}).catch(()=>{document.getElementById("status").textContent="error";});
+fetch("/v1/subjects").then(r=>r.json()).then(d=>{
+  const rows=d.subjects||[];
+  if(!rows.length){document.getElementById("empty").textContent="暂无主题";return;}
+  document.getElementById("empty").hidden=true;
+  const t=document.getElementById("subjects-table");t.hidden=false;
+  const b=document.getElementById("subjects-body");
+  rows.forEach(s=>{const tr=document.createElement("tr");
+    tr.innerHTML=`<td>${s.Subject}</td><td>v${s.Latest}</td><td>${s.Count}</td><td>${s.Deprecated}</td>`;
+    b.appendChild(tr);});
+}).catch(()=>{document.getElementById("empty").textContent="无法加载主题";});
+</script>
+</body>
+</html>
