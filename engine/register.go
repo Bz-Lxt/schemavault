@@ -65,6 +65,9 @@ func (r *Registry) Register(ctx context.Context, subject, body string) (types.Ve
 	if _, err := r.db.PutVersion(ctx, v, rec.Seq); err != nil {
 		return v, err
 	}
+	r.idxMu.Lock()
+	r.bodies[subject] = body
+	r.idxMu.Unlock()
 	return v, nil
 }
 
@@ -82,12 +85,26 @@ func (r *Registry) latestVersion(ctx context.Context, subject string) (int, erro
 }
 
 // latestSchema 返回某主题最新版本的结构化模式，无版本返回零值与 ErrNotFound。
+// 优先读取内存中的最新模式体缓存，缓存未命中时回退到数据库并回填缓存。
+// 兼容检查计数在引擎锁下累加，供 Stats 展示。
 func (r *Registry) latestSchema(ctx context.Context, subject string) (types.Schema, error) {
-	v, err := r.db.LatestVersion(ctx, subject)
-	if err != nil {
-		return types.Schema{}, err
+	r.mu.Lock()
+	r.idxMu.Lock()
+	body, ok := r.bodies[subject]
+	if !ok {
+		v, err := r.db.LatestVersion(ctx, subject)
+		if err != nil {
+			r.idxMu.Unlock()
+			r.mu.Unlock()
+			return types.Schema{}, err
+		}
+		body = v.Body
+		subject = v.Subject
 	}
-	return parseSchema(v.Subject, v.Body)
+	r.checks++
+	r.idxMu.Unlock()
+	r.mu.Unlock()
+	return parseSchema(subject, body)
 }
 
 // ErrVersionConflict 是版本号与已有记录冲突时返回的内部错误。

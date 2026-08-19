@@ -14,6 +14,8 @@ type Stats struct {
 	Deprecated int
 	// Seq 是 WAL 当前最大序号。
 	Seq uint64
+	// Checks 是累计兼容检查次数。
+	Checks int
 }
 
 // Collect 返回当前引擎概要统计。
@@ -34,11 +36,15 @@ func (r *Registry) Collect(ctx context.Context) (Stats, error) {
 	for _, s := range summaries {
 		dep += s.Deprecated
 	}
+	r.mu.Lock()
+	checks := r.checks
+	r.mu.Unlock()
 	return Stats{
 		Subjects:   subs,
 		Versions:   vers,
 		Deprecated: dep,
 		Seq:        r.journal.Seq(),
+		Checks:     checks,
 	}, nil
 }
 

@@ -23,10 +23,13 @@ import (
 // Registry 是模式库引擎的入口结构，持有数据库、日志与时钟。
 type Registry struct {
 	mu      sync.Mutex
+	idxMu   sync.Mutex
 	dir     string
 	db      *store.DB
 	journal *wal.Journal
 	clock   clock.Clock
+	bodies  map[string]string
+	checks  int
 }
 
 // Option 配置 Registry 的可选参数。
@@ -44,7 +47,7 @@ func WithClock(c clock.Clock) Option {
 // Open 打开或创建 dir 下的 schema.sqlite 与 journal.wal，并重放日志。
 // dir 不存在时自动创建。返回的 Registry 用完需调用 Close。
 func Open(dir string, opts ...Option) (*Registry, error) {
-	r := &Registry{dir: dir, clock: clock.Beijing{}}
+	r := &Registry{dir: dir, clock: clock.Beijing{}, bodies: make(map[string]string)}
 	for _, opt := range opts {
 		opt(r)
 	}
@@ -140,6 +143,9 @@ func (r *Registry) applyRecord(ctx context.Context, rec wal.Record) error {
 			Created:     rec.Stamp,
 		}
 		_, err = r.db.PutVersion(ctx, v, rec.Seq)
+		if err == nil {
+			r.bodies[rec.Subject] = rec.Body
+		}
 		return err
 	case wal.OpDeprecate:
 		_, err := r.db.MarkDeprecated(ctx, rec.Subject, rec.Version, rec.Stamp)
