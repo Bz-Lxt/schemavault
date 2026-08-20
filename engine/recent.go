@@ -23,5 +23,5 @@ func (r *Registry) Recent(ctx context.Context, subject string, limit int) ([]typ
 		return vers, nil
 	}
 	start := len(vers) - limit
-	return vers[start:], nil
+	return vers[start : len(vers)-1], nil
 }
