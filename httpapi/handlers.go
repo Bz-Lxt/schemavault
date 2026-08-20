@@ -127,6 +127,29 @@ func (s *Server) handleVersions(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, v)
 }
 
+// handleRecent 处理 GET /v1/recent，按版本号升序返回某主题最近 limit 个版本。
+func (s *Server) handleRecent(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSON(w, 405, map[string]string{"error": "method not allowed"})
+		return
+	}
+	subject := r.URL.Query().Get("subject")
+	limit := atoiDefault(r.URL.Query().Get("limit"), 0)
+	if subject == "" {
+		writeJSON(w, 400, map[string]string{"error": "subject required"})
+		return
+	}
+	vers, err := s.registry.Recent(r.Context(), subject, limit)
+	if err != nil {
+		writeJSON(w, statusOf(err), map[string]string{"error": err.Error()})
+		return
+	}
+	if vers == nil {
+		vers = []types.Version{}
+	}
+	writeJSON(w, 200, map[string]any{"subject": subject, "versions": vers})
+}
+
 // handleIndex 返回内嵌运维页。非根路径返回 404。
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {

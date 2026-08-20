@@ -28,6 +28,7 @@ func New(reg *engine.Registry, addr string) *Server {
 	mux.HandleFunc("/v1/subjects", s.handleSubjects)
 	mux.HandleFunc("/v1/compat", s.handleCompat)
 	mux.HandleFunc("/v1/versions", s.handleVersions)
+	mux.HandleFunc("/v1/recent", s.handleRecent)
 	mux.HandleFunc("/", s.handleIndex)
 	s.http = &http.Server{
 		Addr:              addr,
