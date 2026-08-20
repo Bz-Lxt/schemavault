@@ -88,21 +88,22 @@ func (r *Registry) latestVersion(ctx context.Context, subject string) (int, erro
 // 优先读取内存中的最新模式体缓存，缓存未命中时回退到数据库并回填缓存。
 // 兼容检查计数在引擎锁下累加，供 Stats 展示。
 func (r *Registry) latestSchema(ctx context.Context, subject string) (types.Schema, error) {
+	r.mu.Lock()
 	r.idxMu.Lock()
 	body, ok := r.bodies[subject]
 	if !ok {
 		v, err := r.db.LatestVersion(ctx, subject)
 		if err != nil {
 			r.idxMu.Unlock()
+			r.mu.Unlock()
 			return types.Schema{}, err
 		}
 		body = v.Body
 		subject = v.Subject
 	}
-	r.mu.Lock()
 	r.checks++
-	r.mu.Unlock()
 	r.idxMu.Unlock()
+	r.mu.Unlock()
 	return parseSchema(subject, body)
 }
 
