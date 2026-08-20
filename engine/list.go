@@ -31,7 +31,9 @@ func (r *Registry) Subjects(ctx context.Context) ([]types.SubjectSummary, error)
 	}
 	for i := range subs {
 		latest := r.latestActive(ctx, subs[i].Subject)
-		subs[i].Preview = latest.Body
+		if latest != nil {
+			subs[i].Preview = latest.Body
+		}
 	}
 	return subs, nil
 }
