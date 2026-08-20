@@ -85,8 +85,13 @@ func (r *Registry) latestVersion(ctx context.Context, subject string) (int, erro
 }
 
 // latestSchema 返回某主题最新版本的结构化模式，无版本返回零值与 ErrNotFound。
-// 优先读取内存中的最新模式体缓存，缓存未命中时回退到数据库并回填缓存。
+// 优先读取内存中的最新模式体缓存，缓存未命中时回退到数据库。
 // 兼容检查计数在引擎锁下累加，供 Stats 展示。
+//
+// 锁顺序约束：idxMu 与 mu 不得嵌套持有。此处先在 idxMu 下读取缓存并释放，
+// 再单独取 mu 累加计数；Register 的写路径则是先取 mu、后取 idxMu 更新缓存。
+// 若此处像旧实现那样「持有 idxMu 再取 mu」，便与 Register 构成 AB-BA 死锁：
+// 并发登记与兼容检查会相互卡住，请求长时间不返回、直至客户端超时。
 func (r *Registry) latestSchema(ctx context.Context, subject string) (types.Schema, error) {
 	r.idxMu.Lock()
 	body, ok := r.bodies[subject]
@@ -99,10 +104,13 @@ func (r *Registry) latestSchema(ctx context.Context, subject string) (types.Sche
 		body = v.Body
 		subject = v.Subject
 	}
+	// 必须先释放 idxMu 再取 mu，绝不能两把锁嵌套持有，否则与 Register 死锁。
+	r.idxMu.Unlock()
+
 	r.mu.Lock()
 	r.checks++
 	r.mu.Unlock()
-	r.idxMu.Unlock()
+
 	return parseSchema(subject, body)
 }
 
