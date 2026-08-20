@@ -30,4 +30,7 @@ type SubjectSummary struct {
 	Count int
 	// Deprecated 是已被废弃的版本数。
 	Deprecated int
+	// Preview 是该主题最新未废弃版本的正文，便于列表入口在不额外请求版本的前提下展示当前可用形态。
+	// 主题下版本全部废弃时为空串。
+	Preview string
 }

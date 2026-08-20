@@ -280,6 +280,23 @@ func TestRecoveryReplaysWALCommit(t *testing.T) {
 	}
 }
 
+func TestSubjectsPreviewLatest(t *testing.T) {
+	r := newTestRegistry(t)
+	if _, err := r.Register(context.Background(), "order.event", schemaV1); err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	subs, err := r.Subjects(context.Background())
+	if err != nil {
+		t.Fatalf("subjects: %v", err)
+	}
+	if len(subs) != 1 || subs[0].Subject != "order.event" {
+		t.Fatalf("subjects = %+v", subs)
+	}
+	if subs[0].Preview != schemaV1 {
+		t.Fatalf("preview = %q, want %q", subs[0].Preview, schemaV1)
+	}
+}
+
 func TestRecoveryDeprecateReplay(t *testing.T) {
 	dir := t.TempDir()
 	clk := clock.NewStep(time.Date(2026, 1, 1, 0, 0, 0, 0, clock.Zone()), time.Second)
